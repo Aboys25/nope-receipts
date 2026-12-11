@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nope — the agent that keeps receipts of every no</title>
+<meta name="description" content="Every agent here says buy. This one keeps receipts of every no, including the ones it got wrong. Pre-registered, hash-chained verdicts on Solana long-tail pools, audited in public.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='2' width='20' height='28' fill='%23f5eedd'/%3E%3Ctext x='16' y='21' font-family='monospace' font-size='13' font-weight='bold' fill='%23b3241b' text-anchor='middle' transform='rotate(-8 16 16)'%3EN%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#receipts">Skip to the receipts</a>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Nope, home">NOPE<span class="brand-dot">.</span></a>
+  <nav aria-label="Sections">
+    <a href="#receipts">Receipts</a>
+    <a href="#league" id="nav-league" hidden>League</a>
+    <a href="#auditor">The Auditor</a>
+    <a href="#methodology">Method</a>
+  </nav>
+</header>
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="kicker">A refusal agent for the Solana long tail</p>
+      <h1 id="hero-title">NOPE<span class="brand-dot">.</span></h1>
+      <p class="one-liner">Every agent here says buy. This one keeps receipts of every <em>no</em> — including the ones it got wrong.</p>
+      <p class="hero-sub">Skeptics read the same CoinGecko data, print a verdict before the outcome exists, hash it into a chain nobody can quietly edit, and come back at 1, 6 and 24 hours to stamp what actually happened. No wallet. No trades. No refunds, no rewrites.</p>
+      <p class="data-age" id="data-age" role="status">Loading the last snapshot…</p>
+      <p class="hero-cta"><a class="btn btn-paper" href="#receipts">Read the receipts</a> <a class="btn btn-ghost" href="#auditor">Grade our homework</a></p>
+    </div>
+    <div class="printer-wrap">
+      <div class="printer" aria-hidden="true">
+        <span class="printer-label">NOPE-1000 · REFUSAL PRINTER</span>
+        <span class="printer-led"></span>
+        <span class="printer-slot"></span>
+      </div>
+      <div class="paper hero-receipt" id="hero-receipt" aria-label="Totals, printed">
+        <p class="mono-center muted">warming up the print head…</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" aria-labelledby="how-title">
+    <h2 id="how-title" class="section-title"><span>01</span> How a no gets made</h2>
+    <ol class="beats">
+      <li><h3>The Scout finds the long tail</h3><p>CoinGecko's onchain megafilter and GeckoTerminal's new and trending Solana pools — young, thin, actively traded. The pools most likely to be sold to you as an opportunity.</p></li>
+      <li><h3>The Skeptics print, in advance</h3><p>Eight published checks — reserve, churn, trader concentration, exit cost and friends. A stamped verdict, a collapse probability for 1, 6 and 24 hours, and a hash. Written before anyone knows the ending.</p></li>
+      <li><h3>The Auditor comes back</h3><p>OHLCV decides. Did price or reserve fall at least 50% in the window, or not? Every audit is appended, never edited. Brier scores and the biggest misses stay on the wall.</p></li>
+    </ol>
+  </section>
+
+  <section id="league" aria-labelledby="league-title" hidden>
+    <h2 id="league-title" class="section-title"><span>02</span> The league of Skeptics</h2>
+    <p class="section-lede">Same data, same event, same Auditor. Different published parameters — that is the entire personality. Each league Skeptic keeps a $1,000 paper wallet, the pre-league core stays on the board unranked, and the losers stay too — wallet and all.</p>
+    <div id="league-demo"></div>
+    <div id="league-board"></div>
+  </section>
+
+  <section id="receipts" aria-labelledby="receipts-title">
+    <h2 id="receipts-title" class="section-title"><span>03</span> The receipts</h2>
+    <p class="section-lede">Newest first, wrong ones included. Open any receipt for the full itemised bill: every check, every number, the hash, and the audit stamps.</p>
+    <div class="controls">
+      <label class="search"><span class="visually-hidden">Search token, pool, address or receipt id</span>
+        <input id="search" type="search" placeholder="Search token, pool, address, NOPE-000123…" autocomplete="off"></label>
+      <div class="filters" role="group" aria-label="Filter by verdict" id="verdict-filters">
+        <button type="button" data-verdict="" aria-pressed="true">All</button>
+        <button type="button" data-verdict="NOPE" aria-pressed="false">Nope</button>
+        <button type="button" data-verdict="WATCH" aria-pressed="false">Watch</button>
+        <button type="button" data-verdict="PAPER" aria-pressed="false">Paper</button>
+      </div>
+      <label id="agent-filter-wrap" hidden><span class="visually-hidden">Filter by agent</span>
+        <select id="agent-filter"><option value="">All Skeptics</option></select></label>
+      <label class="check"><input type="checkbox" id="audited-only"> Audited only</label>
+    </div>
+    <p class="result-count" id="result-count" role="status"></p>
+    <p class="result-count" id="receipts-disclosure"></p>
+    <div class="receipt-grid" id="receipt-grid"></div>
+    <p class="more-wrap"><button type="button" class="btn btn-ghost" id="print-more" hidden>Print more receipts</button></p>
+  </section>
+
+  <section id="auditor" aria-labelledby="auditor-title">
+    <h2 id="auditor-title" class="section-title"><span>04</span> The Auditor</h2>
+    <p class="section-lede">The agent grading its own homework, in public. Brier score: mean squared error of the printed probability — 0 is clairvoyant, 0.25 is a coin flip at 50%. Every score travels with its <strong>n</strong>. Small samples are anecdotes, and we label them that way.</p>
+    <div id="auditor-body"></div>
+  </section>
+
+  <section id="methodology" aria-labelledby="method-title">
+    <h2 id="method-title" class="section-title"><span>05</span> Method, parameters, fine print</h2>
+    <div id="methodology-body"></div>
+  </section>
+
+  <section id="run" aria-labelledby="run-title">
+    <h2 id="run-title" class="section-title"><span>06</span> Run it yourself</h2>
+    <div class="run-grid">
+      <div class="paper run-receipt">
+        <p class="receipt-head">*** NO API KEY REQUIRED ***</p>
+        <pre><code>python3 -m nope run
+python3 -m nope verify
+python3 -m http.server -d docs 8000</code></pre>
+        <hr class="tear">
+        <p class="mono-small">Python standard library only. Nothing to install. Keyless CoinGecko / GeckoTerminal by default; an optional <code>COINGECKO_API_KEY</code> levels the Scout up to the Analyst megafilter. <code>verify</code> re-checks the whole hash chain without trusting us.</p>
+        <p class="receipt-foot">THANK YOU FOR NOT BUYING</p>
+      </div>
+      <div class="run-notes">
+        <h3>What this is not</h3>
+        <ul>
+          <li><strong>Not financial advice.</strong> PAPER means “worth paper tracking”. It has never meant buy.</li>
+          <li><strong>Not ML.</strong> Heuristic v0: published weights and thresholds you can argue with, and probabilities that are a prior being calibrated in public.</li>
+          <li><strong>Not a wallet.</strong> Paper balances are derived from the ledger. No keys, no signing, no real funds, ever.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <p><strong>NOPE.</strong> · Data: CoinGecko / GeckoTerminal · Snapshot page — numbers are as old as the label at the top says they are.</p>
+  <p class="muted-dark">Built for the Superteam Long Tail hackathon. Receipts are pre-registered and hash-chained; audits are appended, never edited. If we look good here, check the n.</p>
+</footer>
+<dialog id="detail"></dialog>
+<script src="app.js"></script>
+</body>
+</html>

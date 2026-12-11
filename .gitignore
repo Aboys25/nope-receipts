@@ -1,0 +1,45 @@
+# Secrets — keys live in the environment only, never in this repo
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*
+*secret*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Runtime caches (regenerable; the ledger is NOT a cache)
+cache/
+data/cache/
+.nope-cache/
+*.tmp
+*.log
+
+# Video render artefacts (pipeline + script are committed; renders are not)
+video/out/
+video/captures/
+video/test/
+video/PIPELINE-BRIEF.md
+video/FIX-*.md
+video/scenes.test.json
+*.mp4
+*.wav
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*~
+
+# --- Evidence: never ignore these ---
+# The append-only receipt ledger and the site snapshot ARE the product's
+# proof. If a future ignore rule ever matches them, these lines win.
+!data/receipts.jsonl
+!docs/data.json

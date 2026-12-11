@@ -1,0 +1,10 @@
+[project]
+name = "nope"
+version = "0.1.0"
+description = "Nope — every agent here says buy. This one keeps receipts of every no."
+requires-python = ">=3.11"
+
+
+[build-system]
+requires = ["setuptools>=42"]
+build-backend = "setuptools.build_meta"

@@ -1,0 +1,186 @@
+{
+  "_meta": {
+    "snapshot_generated_at_utc": "2026-12-11T07:26:57.371615Z",
+    "data_as_of_utc": "2026-12-11T07:00:53.601654Z",
+    "chain_head": "08d3cb31763a1507546fafaa527cd74ea240bb0d7135e52c690128faef3f7727",
+    "brier_all": {
+      "n": 109,
+      "score": 0.3388
+    },
+    "printed_mean": 0.1437,
+    "observed": 0.4587,
+    "horizons_n": {
+      "1": 109,
+      "6": 0,
+      "24": 0
+    },
+    "note": "All narration numbers read from this snapshot by make_scenes.py. Horizons with n=0 are never claimed."
+  },
+  "scenes": [
+    {
+      "id": "01-hook",
+      "narration": "One pool. Three receipts. One hour. wifmas: $3,920 of reserve. Miser: NOPE. Doorman: WATCH. Chaser: bought it, on paper. Within an hour, price fell about 80%. None can edit the receipt.",
+      "narration_tts": "One pool. Three receipts. One hour. wifmas: three thousand nine hundred twenty dollars of reserve. Miser: NOPE. Doorman: WATCH. Chaser: bought it, on paper. Within an hour, price fell about eighty percent. None can edit the receipt.",
+      "image": "captures-2026-12-11-clean/01-hook.png",
+      "zoom": [
+        1.0,
+        1.08
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.45
+    },
+    {
+      "id": "02-problem",
+      "narration": "Every agent here says buy. Nope says don't. Pools arrive faster than anyone can vet them. About to enter one? How thin is it, is the volume real, can I get out?",
+      "narration_tts": "Every agent here says buy. Nope says don't. Pools arrive faster than anyone can vet them. About to enter one? How thin is it, is the volume real, can I get out?",
+      "image": "captures-2026-12-11-clean/02-hero.png",
+      "zoom": [
+        1.06,
+        1.0
+      ],
+      "focus": [
+        0.5,
+        0.35
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "03-scout",
+      "narration": "The Scout slices young Solana pools with CoinGecko's megafilter \u2014 no quality filter, so the base rate stays honest. 340 receipts, 126 pools.",
+      "narration_tts": "The Scout slices young Solana pools with CoinGecko's megafilter \u2014 no quality filter, so the base rate stays honest. three hundred forty receipts, one hundred twenty-six pools.",
+      "image": "captures-2026-12-11-clean/03-scout.png",
+      "zoom": [
+        1.0,
+        1.06
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "04-receipt",
+      "narration": "Each receipt prints its reasons: eight checks, ending at the door test. Selling $500 of wifmas would have moved price about 20%. A gain means nothing if your exit is the crash. Not ML: a prior, calibrated in public.",
+      "narration_tts": "Each receipt prints its reasons: eight checks, ending at the door test. Selling five hundred dollars of wifmas would have moved price about twenty percent. A gain means nothing if your exit is the crash. Not ML: a prior, calibrated in public.",
+      "image": "captures-2026-12-11-clean/04-receipt.png",
+      "zoom": [
+        1.0,
+        1.07
+      ],
+      "focus": [
+        0.5,
+        0.42
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "05-chain",
+      "narration": "It locks a probability: price or reserve down at least 50% within 1, 6, and 24 hours. Hash-chained \u2014 506 records, verified. Edit an old call, the chain breaks.",
+      "narration_tts": "It locks a probability: price or reserve down at least fifty percent within one, six, and twenty-four hours. Hash-chained \u2014 five hundred six records, verified. Edit an old call, the chain breaks.",
+      "image": "captures-2026-12-11-clean/05-chain.png",
+      "zoom": [
+        1.0,
+        1.07
+      ],
+      "focus": [
+        0.5,
+        0.55
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "06-league",
+      "narration": "Three Skeptics, published parameters, $1,000 paper each, fees deducted. The Miser refuses, the Doorman checks the door, the Chaser chases. At n=27 each, The Miser leads, Brier 0.2999. The Chaser: 0.3763, $869.77 left. The loser stays on the board.",
+      "narration_tts": "Three Skeptics, published parameters, a thousand dollars paper each, fees deducted. The Miser refuses, the Doorman checks the door, the Chaser chases. At n equals twenty-seven each, The Miser leads, Brier zero point two nine nine nine. The Chaser: zero point three seven six three, eight hundred sixty-nine dollars and seventy-seven cents left. The loser stays on the board.",
+      "image": "captures-2026-12-11-clean/06-league.png",
+      "zoom": [
+        1.0,
+        1.06
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "07-auditor",
+      "narration": "Then the Auditor returns with candles, and collects: 109 resolved, 51 unresolvable, counted in the open. Biggest misses worst first \u2014 wrong nopes included.",
+      "narration_tts": "Then the Auditor returns with candles, and collects: one hundred nine resolved, fifty-one unresolvable, counted in the open. Biggest misses worst first \u2014 wrong nopes included.",
+      "image": "captures-2026-12-11-clean/07-auditor.png",
+      "zoom": [
+        1.0,
+        1.06
+      ],
+      "focus": [
+        0.5,
+        0.38
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "08-confession",
+      "narration": "What the audits say about us: across n=109, we printed 14% collapse probability. It happened 46% of the time. Our priors were too low. Brier 0.3388: worse than a coin flip. We won't soften that. That number is the product working.",
+      "narration_tts": "What the audits say about us: across n equals one hundred nine, we printed fourteen percent collapse probability. It happened forty-six percent of the time. Our priors were too low. Brier zero point three three eight eight: worse than a coin flip. We won't soften that. That number is the product working.",
+      "image": "captures-2026-12-11-clean/08-confession.png",
+      "zoom": [
+        1.02,
+        1.1
+      ],
+      "focus": [
+        0.5,
+        0.42
+      ],
+      "hold_after_s": 0.5
+    },
+    {
+      "id": "09-receipts",
+      "narration": "And all of it stays searchable: by pool, verdict, Skeptic, audited or not. Open any receipt for the full itemised bill \u2014 every check, the hash, the audit stamps. Wrong ones included.",
+      "narration_tts": "And all of it stays searchable: by pool, verdict, Skeptic, audited or not. Open any receipt for the full itemised bill \u2014 every check, the hash, the audit stamps. Wrong ones included.",
+      "image": "captures-2026-12-11-clean/09-receipts.png",
+      "zoom": [
+        1.0,
+        1.06
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "10-run",
+      "narration": "Clone it: three commands, no key, no dependencies, no wallet. Your CoinGecko key unlocks the megafilter. Paper means paper.",
+      "narration_tts": "Clone it: three commands, no key, no dependencies, no wallet. Your CoinGecko key unlocks the megafilter. Paper means paper.",
+      "image": "captures-2026-12-11-clean/10-run.png",
+      "zoom": [
+        1.0,
+        1.06
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.25
+    },
+    {
+      "id": "11-close",
+      "narration": "The rejections were the valuable part. Nobody was scoring them. Now something is. Every agent says buy. This one keeps the receipts.",
+      "narration_tts": "The rejections were the valuable part. Nobody was scoring them. Now something is. Every agent says buy. This one keeps the receipts.",
+      "image": "captures-2026-12-11-clean/11-close.png",
+      "zoom": [
+        1.0,
+        1.09
+      ],
+      "focus": [
+        0.5,
+        0.4
+      ],
+      "hold_after_s": 0.9
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# local render work: frozen snapshots, captures, renders, TTS caches
+frozen-*/
+captures-*/
+out/
+__pycache__/
+# internal production notes / superseded slot template (pipeline code + real scenes are committed)
+FINAL-RENDER.md
+SCRIPT.md
+scenes.template.json

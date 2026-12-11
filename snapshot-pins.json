@@ -1,0 +1,4 @@
+{
+  "why": "Receipts published material points at, kept in the windowed docs/data.json snapshot however old they get: the wifmas one-pool/three-receipts demo in the README and the demo video. The full hash-chained ledger is data/receipts.jsonl either way; ids not in the ledger are ignored.",
+  "receipt_ids": ["NOPE-000042", "NOPE-000043", "NOPE-000044"]
+}
