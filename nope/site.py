@@ -300,6 +300,14 @@ class SiteBuilder:
                 "size/(reserve/2+size). Exit, written before results: 6h audit if the collapse "
                 "fired by then, else 24h audit. Balances are replayed from the ledger; there is "
                 "no balance file. Paper, not profit."),
+            "accounting_correction_2026_12_11": ("Found 11 Dec 2026, after results: paper fee and "
+                "slippage were subtracted additively, gross*(1-fee-slip), which paid out small "
+                "negative proceeds on four drained-pool positions (e.g. -$0.37 on a $25 position). "
+                "Corrected to compounding, max(0, gross*(1-slip)*(1-fee)), entry and exit. "
+                "Measured effect on the ledger that evening: under $1 of equity per agent. "
+                "Event definition, probabilities, thresholds, parameters and goalposts did not "
+                "change; the append-only ledger was not rewritten - paper wallets are derived, "
+                "so only the derivation changed."),
             "no_backdating": ("Agents start when they start, on fresh fetches only; n differs and "
                 "is shown. Pre-league core receipts stay core, never reassigned."),
             "sample": ("Megafilter slices carry a $1,000 reserve dust floor and NO quality filter "

@@ -135,7 +135,10 @@ def paper_wallet(agent, verdicts, audit_map):
             else:
                 reserve = v.get("market", {}).get("reserve_usd") or 0
                 slip = size / (reserve / 2 + size) if reserve else 0.5
-                units = size * (1 - FEE - slip) / base["price_at_receipt"]
+                # Accounting arithmetic corrected 11 Dec 2026 (see README):
+                # fee and slippage compound, they do not add. The additive
+                # form went negative when slippage approached 1.
+                units = size * (1 - slip) * (1 - FEE) / base["price_at_receipt"]
                 cash -= size
                 pos = {**base, "status": "open", "units": units,
                        "slippage_in_pct": round(slip * 100, 3), "fee_pct_each_side": 1.0}
@@ -151,7 +154,9 @@ def paper_wallet(agent, verdicts, audit_map):
             gross = pos["units"] * price_out
             reserve = ev.get("reserve_at_audit") or v.get("market", {}).get("reserve_usd") or 0
             slip = gross / (reserve / 2 + gross) if reserve else 0.5
-            proceeds = gross * (1 - FEE - slip)
+            # Same 11 Dec correction as entry: a drained pool can pay
+            # roughly zero, never a negative amount.
+            proceeds = max(0.0, gross * (1 - slip) * (1 - FEE))
             cash += proceeds
             pos.update(status="closed", closed_at_utc=close.get("audited_at_utc"),
                        close_horizon_hours=close.get("horizon_hours"),

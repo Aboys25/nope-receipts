@@ -39,8 +39,8 @@ class TestPaper(unittest.TestCase):
         am={"NOPE-1":{"24":audit(24,False,"2026-12-12T00:00:00Z",2.0)}}
         w1=paper_wallet(AGENT_BY_ID["chaser"],v,am); w2=paper_wallet(AGENT_BY_ID["chaser"],v,am)
         self.assertEqual(w1,w2)  # rebuild from same ledger, to the cent
-        slip=50/(50000+50); units=50*(0.99-slip); gross=units*2; so=gross/(50000+gross)
-        self.assertEqual(w1["positions"][0]["pnl_usd"],round(gross*(0.99-so)-50,2))
+        slip=50/(50000+50); units=50*(1-slip)*0.99; gross=units*2; so=gross/(50000+gross)
+        self.assertEqual(w1["positions"][0]["pnl_usd"],round(gross*(1-so)*0.99-50,2))
         self.assertEqual(w1["closed_positions"],1)
     def test_6h_collapse_exit_and_stuck_and_cap(self):
         v=[verdict("A","2026-12-11T00:00:00Z"),verdict("B","2026-12-11T01:00:00Z")]
@@ -53,6 +53,19 @@ class TestPaper(unittest.TestCase):
         w=paper_wallet(AGENT_BY_ID["chaser"],many,{})
         self.assertEqual((w["open_positions"],w["skipped_positions"]),(10,2))
         self.assertEqual(w["positions"][0]["mark_source"],"cost_no_audit_yet")
+
+    def test_drained_pool_proceeds_never_negative(self):
+        # Regression, 11 Dec 2026: additive (1 - fee - slip) paid out a
+        # negative amount when the audit reserve was nearly zero (four
+        # real positions, e.g. -$0.37 on a $25 position). Fee and
+        # slippage compound; a drained pool pays roughly zero.
+        v=[verdict("D","2026-12-11T00:00:00Z",price=1.0,reserve=2000,agent="miser")]
+        am={"D":{"6":audit(6,True,"2026-12-11T06:00:00Z",0.9,reserve=0.01)}}
+        w=paper_wallet(AGENT_BY_ID["miser"],v,am); p=w["positions"][0]
+        self.assertEqual(p["status"],"closed")
+        self.assertGreaterEqual(p["proceeds_usd"],0.0)
+        self.assertGreaterEqual(p["pnl_usd"],-25.0)  # cannot lose more than the position
+        self.assertGreaterEqual(w["cash_usd"],0.0)
 
 class TestTransportCmd(unittest.TestCase):
     def test_envelope_and_429_and_budget(self):

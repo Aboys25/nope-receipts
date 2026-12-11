@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fixtures import calm_pool, doomed_pool, empty_pool, make_pool, watch_pool
+from fixtures import NOW, calm_pool, doomed_pool, empty_pool, make_pool, watch_pool
 from nope.heuristic import Heuristic
 
 
@@ -28,7 +28,7 @@ class TestNormalisation(unittest.TestCase):
 
     def test_normalize_pool_valid(self):
         p = make_pool(address="P1", price="0.5", reserve="10000")
-        pool = Heuristic.normalize_pool(p, "solana")
+        pool = Heuristic.normalize_pool(p, "solana", now=NOW)
         self.assertIsNotNone(pool)
         self.assertEqual(pool["address"], "P1")
         self.assertEqual(pool["price_usd"], 0.5)
@@ -36,14 +36,14 @@ class TestNormalisation(unittest.TestCase):
 
     def test_normalize_pool_skips_invalid(self):
         # no address
-        self.assertIsNone(Heuristic.normalize_pool({"attributes": {"reserve_in_usd": "100"}}, "solana"))
+        self.assertIsNone(Heuristic.normalize_pool({"attributes": {"reserve_in_usd": "100"}}, "solana", now=NOW))
         # zero/negative price
-        self.assertIsNone(Heuristic.normalize_pool(make_pool(price="0"), "solana"))
+        self.assertIsNone(Heuristic.normalize_pool(make_pool(price="0"), "solana", now=NOW))
         # missing reserve
-        self.assertIsNone(Heuristic.normalize_pool(make_pool(reserve=""), "solana"))
+        self.assertIsNone(Heuristic.normalize_pool(make_pool(reserve=""), "solana", now=NOW))
 
     def test_empty_pool_does_not_crash(self):
-        pool = Heuristic.normalize_pool(empty_pool(), "solana")
+        pool = Heuristic.normalize_pool(empty_pool(), "solana", now=NOW)
         self.assertIsNotNone(pool)
         self.assertIsNone(pool["fdv_usd"])
         self.assertIsNone(pool["volume_usd"]["h1"])
@@ -51,7 +51,7 @@ class TestNormalisation(unittest.TestCase):
 
 class TestComponents(unittest.TestCase):
     def test_doomed_pool_is_nope(self):
-        pool = Heuristic.normalize_pool(doomed_pool(), "solana")
+        pool = Heuristic.normalize_pool(doomed_pool(), "solana", now=NOW)
         derived = Heuristic.calculate_derived_metrics(pool)
         comps = Heuristic.calculate_component_points(pool, derived)
         raw, risk = Heuristic.calculate_risk_points(comps)
@@ -63,7 +63,7 @@ class TestComponents(unittest.TestCase):
         self.assertEqual(comps["young_pool"]["points"], 10)
 
     def test_calm_pool_is_paper(self):
-        pool = Heuristic.normalize_pool(calm_pool(), "solana")
+        pool = Heuristic.normalize_pool(calm_pool(), "solana", now=NOW)
         derived = Heuristic.calculate_derived_metrics(pool)
         comps = Heuristic.calculate_component_points(pool, derived)
         _, risk = Heuristic.calculate_risk_points(comps)
@@ -71,7 +71,7 @@ class TestComponents(unittest.TestCase):
         self.assertLess(risk, 35)
 
     def test_watch_pool_is_watch(self):
-        pool = Heuristic.normalize_pool(watch_pool(), "solana")
+        pool = Heuristic.normalize_pool(watch_pool(), "solana", now=NOW)
         derived = Heuristic.calculate_derived_metrics(pool)
         comps = Heuristic.calculate_component_points(pool, derived)
         _, risk = Heuristic.calculate_risk_points(comps)
@@ -80,7 +80,7 @@ class TestComponents(unittest.TestCase):
         self.assertLess(risk, 55)
 
     def test_every_component_always_present_with_numbers(self):
-        pool = Heuristic.normalize_pool(make_pool(reserve="4120", fdv="612000"), "solana")
+        pool = Heuristic.normalize_pool(make_pool(reserve="4120", fdv="612000"), "solana", now=NOW)
         derived = Heuristic.calculate_derived_metrics(pool)
         comps = Heuristic.calculate_component_points(pool, derived)
         self.assertEqual(len(comps), 8)
@@ -97,7 +97,7 @@ class TestComponents(unittest.TestCase):
     def test_thin_reserve_band_edges(self):
         for reserve, expected in [("1500", 20), ("3000", 17), ("10000", 13),
                                    ("30000", 8), ("100000", 4), ("300000", 2), ("600000", 0)]:
-            pool = Heuristic.normalize_pool(make_pool(reserve=reserve), "solana")
+            pool = Heuristic.normalize_pool(make_pool(reserve=reserve), "solana", now=NOW)
             derived = Heuristic.calculate_derived_metrics(pool)
             comps = Heuristic.calculate_component_points(pool, derived)
             self.assertEqual(comps["thin_reserve"]["points"], expected, f"reserve={reserve}")

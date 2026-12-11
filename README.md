@@ -204,8 +204,8 @@ hard budget of 4 calls/minute with 16s spacing between real network calls
 polite hard stop — recorded in the ledger as a `fetch_failure`, no retry
 storm — if the API answers 429/403. Receipts are capped per cycle (16 pools
 keyless, 20 keyed) so the Auditor can keep every promise the Skeptics make.
-Tests are offline fixture tests: `python3 -m unittest discover -s tests` (80 tests green
-at the snapshot above, including a fresh-clone keyless run of
+Tests are offline fixture tests: `python3 -m unittest discover -s tests` (81 tests green,
+including the 11 Dec drained-pool regression below and a fresh-clone keyless run of
 verify/status/build-site).
 
 ### Optional: your own CoinGecko key (Analyst megafilter)
@@ -340,6 +340,19 @@ an unresolvable 24h leaves the position open and flagged; open positions are
 marked only from the latest audit observation, labelled as such, never
 silently live-priced. A rebuild from receipts + audits reproduces every cent,
 and there is a test that proves the replay is identical.
+
+**Accounting arithmetic corrected 11 Dec 2026, in the open.** An evening audit
+found paper fee and slippage subtracted additively — `gross × (1 − fee − slip)`
+— which paid out small *negative* proceeds on four drained-pool positions
+(e.g. −$0.37 on a $25 Miser position, slippage ≈100% at audit). A pool can pay
+roughly zero, never less than zero, so entry and exit now compound:
+`max(0, gross × (1 − slip) × (1 − fee))`, with a regression test. Measured on
+that evening's ledger the correction moved equity by under $1 per agent
+(Miser +$0.76, Doorman +$0.75, Chaser +$0.29). What did **not** change: the
+event definition, probabilities, thresholds, parameters, position sizes, exit
+rule, or any goalpost — and the append-only ledger was not rewritten. Paper
+wallets are derived from the ledger, so only the derivation changed; the same
+note ships in `data.json` methodology.
 
 No backdating, ever: *"Agents start when they start, on fresh fetches only; n
 differs and is shown. Pre-league core receipts stay core, never reassigned."*
