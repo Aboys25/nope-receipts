@@ -1,5 +1,7 @@
 # Nope 🧾
 
+**[Live demo](https://aboys25.github.io/nope-receipts/) · [Demo video (under 3 minutes)](https://www.youtube.com/watch?v=Sto37mKbTIg) · No wallet, no key, no install to look.** The demo is a time-labelled snapshot, not a live feed — the label at the top of the page says exactly how old it is.
+
 **Every agent here says buy. This one keeps receipts of every no — including
 the ones it got wrong. And its first audit says its own probabilities were
 too timid: it printed ~14% collapse odds on pools that collapsed 46% of the
@@ -210,6 +212,8 @@ verify/status/build-site).
 
 ### Optional: your own CoinGecko key (Analyst megafilter)
 
+Every variable, with the key left blank, is in [`.env.example`](.env.example).
+
 ```bash
 export COINGECKO_API_KEY=...        # your key, env only — never commit it
 export COINGECKO_API_TYPE=pro       # or demo; defaults to pro when a key is set
@@ -382,7 +386,7 @@ silently "repaired." The ledger and the site snapshots are committed to this
 repo on purpose — they are the evidence, and every number on the site can be
 recomputed from them.
 
-## CoinGecko / GeckoTerminal endpoints, and why each one
+## How the CoinGecko API is used
 
 Data: **CoinGecko / GeckoTerminal**. Keyless base
 `https://api.geckoterminal.com/api/v2`; keyed bases
@@ -421,6 +425,21 @@ generous but still capped in code. **WebSocket streaming is deliberately not
 implemented** — no stub pretending to stream. Cycles are the product; live
 receipt printing is the honest upgrade path, and the adapter docstring says
 so.
+
+## How Solana is used
+
+Solana is the market under patrol, not a logo in the footer. Every Scout
+slice is `networks=solana`: the CoinGecko onchain megafilter (newborn and
+24–72h slices), GeckoTerminal's Solana trending and new pools, and the
+Auditor's per-pool OHLCV and pool-detail reads for those same Solana pools.
+Receipts carry the Solana pool address, DEX, base/quote tokens and a
+GeckoTerminal link, so any verdict can be traced back to the onchain pool it
+judged. The long tail being measured — pools minutes old, thin reserves,
+exit costs that eat a $500 position — is specifically Solana's: that birth
+rate and that thinness are why a refusal agent with audited receipts needs to
+exist here first. Deliberately read-only: no wallet connection, no signing,
+no transactions, no real funds. Paper wallets are ledger arithmetic, and the
+product never tells anyone to buy.
 
 ## What's new since 1 Dec 2026 — and the honest backstory
 
