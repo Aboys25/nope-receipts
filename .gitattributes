@@ -1,0 +1,2 @@
+# The ledger is hash-chained evidence: never let line-ending conversion touch it.
+data/receipts.jsonl -text
