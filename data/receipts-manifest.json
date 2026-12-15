@@ -1,0 +1,75 @@
+{
+  "ledger": "receipts-2026-12-15",
+  "records": 15832,
+  "bytes": 29195340,
+  "sha256": "48a306554b8cefa6413746642dcec0a25facf6324aec7b47af576f7c7f59cea3",
+  "head": "4181af2ace4139cbb24a9813a1c04a1998750b62e34658c751eff9889c83d68e",
+  "data_as_of_utc": "2026-12-15T03:09:10.972898Z",
+  "reassemble": "cat data/receipts-2026-12-15.part*.jsonl > data/receipts.jsonl",
+  "parts": [
+    {
+      "file": "receipts-2026-12-15.part1.jsonl",
+      "seq_start": 1,
+      "seq_end": 1366,
+      "records": 1366,
+      "bytes": 3998560,
+      "sha256": "a31b4240234791663d849f3c0657eb3e6c4f24f74fb089475c7d4ffc441a059b"
+    },
+    {
+      "file": "receipts-2026-12-15.part2.jsonl",
+      "seq_start": 1367,
+      "seq_end": 3240,
+      "records": 1874,
+      "bytes": 3999596,
+      "sha256": "d727327530426fb13e488788fa91d80adb9aa10b2f2478a8ed0aa8c3bf65659a"
+    },
+    {
+      "file": "receipts-2026-12-15.part3.jsonl",
+      "seq_start": 3241,
+      "seq_end": 5029,
+      "records": 1789,
+      "bytes": 3999952,
+      "sha256": "ecba98c5b048314a3d90db8c32a5e2c313e7070206792513ee56edaf8eaf5312"
+    },
+    {
+      "file": "receipts-2026-12-15.part4.jsonl",
+      "seq_start": 5030,
+      "seq_end": 6857,
+      "records": 1828,
+      "bytes": 3996060,
+      "sha256": "5773f94a2ba84871a63fc13c0c1cd1d6c196869e01fa29542b708527994c901f"
+    },
+    {
+      "file": "receipts-2026-12-15.part5.jsonl",
+      "seq_start": 6858,
+      "seq_end": 8825,
+      "records": 1968,
+      "bytes": 3996960,
+      "sha256": "7e7ebfa85808702fed7af6adf5ace2108f0b78b5d40dc8c3694bbae331eafb38"
+    },
+    {
+      "file": "receipts-2026-12-15.part6.jsonl",
+      "seq_start": 8826,
+      "seq_end": 11042,
+      "records": 2217,
+      "bytes": 3998125,
+      "sha256": "11fe8f493e2630bb56a9cd015f660df697f16489f428c5ca74bac0d950f6c2c5"
+    },
+    {
+      "file": "receipts-2026-12-15.part7.jsonl",
+      "seq_start": 11043,
+      "seq_end": 14870,
+      "records": 3828,
+      "bytes": 3998228,
+      "sha256": "52f65a65df3bae77a9bf982ee2c266861d0d9714151841e61dbca18b3285a828"
+    },
+    {
+      "file": "receipts-2026-12-15.part8.jsonl",
+      "seq_start": 14871,
+      "seq_end": 15832,
+      "records": 962,
+      "bytes": 1207859,
+      "sha256": "8efc78bedbb69f80ff0183a46ca0bec7b617c69363120f67075e67d078f4a6ea"
+    }
+  ]
+}

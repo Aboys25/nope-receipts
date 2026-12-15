@@ -4,8 +4,9 @@
 
 **Every agent here says buy. This one keeps receipts of every no — including
 the ones it got wrong. And its first audit says its own probabilities were
-too timid: it printed ~14% collapse odds on pools that collapsed 46% of the
-time within the hour (n=109). That confession is the product.**
+too timid: at the frozen 15 Dec snapshot it printed ~17% collapse odds on
+pools that collapsed 44% of the time within the hour (n=2,026). That
+confession is the product.**
 
 Nope is an autonomous agent that patrols the Solana long tail on CoinGecko /
 GeckoTerminal data and prints a timestamped, hash-chained **receipt** for
@@ -23,11 +24,11 @@ three. No wallet. No buy signals. No deleted calls.
 
 ![The Nope receipt wall: a receipt printer printing live counters, Brier score with n, and stamped receipts](assets/hero.png)
 
-*Screenshot of the real product on real ledger data (snapshot
-2026-12-11T07:26:57Z, the same frozen snapshot as the demo video and as "Results so far" below). Data:
-CoinGecko / GeckoTerminal.*
+*Screenshot of the real product on real ledger data (archive snapshot
+2026-12-11T07:26:57Z). The live demo and "Results so far" below are the
+newer frozen snapshot of 2026-12-15. Data: CoinGecko / GeckoTerminal.*
 
-## The 10-second demo: one pool, three receipts, one collapse
+## The 10-second demo: one pool, three receipts, one collapse (11 Dec archive)
 
 At **2026-12-11T05:28:37Z** the Scout's megafilter slice brought home
 **wifmas / SOL**: a pool 0.007 hours old (about 25 seconds), $3,920.06 of
@@ -52,94 +53,95 @@ anything; the audits were appended next to the receipts, and
 
 ![One pool, three receipts: wifmas judged NOPE, WATCH and PAPER by the three agents, then audited collapsed](assets/league.png)
 
-## Results so far — snapshot 2026-12-11T07:26:57Z, confession first
+## Results so far — frozen snapshot 2026-12-15, confession first
 
-Every number in this section comes from one frozen snapshot — the same one
-the demo video was rendered from: generated
-**2026-12-11T07:26:57.371615Z**, data as of 2026-12-11T07:00:53Z. The
-collection schedule keeps running, so the `docs/data.json` and ledger
-committed to this repo may already be newer than this page; this section is
-labelled with its timestamp instead of pretending to be current, and every
-figure below can be recomputed from the first 506 records of the
-hash-chained ledger. It covers under two hours of the agent's life (first
-receipt 2026-12-11T05:17:50Z, last cycle 07:00:37Z). Small n, stated
-everywhere.
+**Restart disclosure, in the open.** Our collector VM was lost on 13 Dec
+2026. The original 11 Dec ledger is preserved untouched in this repo as
+`data/receipts-2026-12-11-archive.jsonl` (687 records), and the live chain
+restarted **13 Dec 2026 16:15 WIB** (first receipt 2026-12-13T09:15:30Z).
+Nothing was backfilled; the gap is a gap. Every number below comes from
+that restarted chain, frozen 15 Dec 2026: data as of
+**2026-12-15T03:09:10Z**, last cycle 03:08:29Z. The frozen ledger is
+15,832 hash-chained records (4,020 verdicts, 7,774 audits, 3,953 recorded
+fetch failures, 85 cycles), verified end to end, head
+`4181af2ace4139cbb24a9813a1c04a1998750b62e34658c751eff9889c83d68e`.
+At 29.2 MB it exceeds our publishing tool's 16 MiB snapshot limit, so it is
+committed in eight byte-identical parts
+(`data/receipts-2026-12-15.part1.jsonl` … `part8.jsonl`, sha256 per part
+and in total in `data/receipts-manifest.json`). Reassemble before running
+anything: `cat data/receipts-2026-12-15.part*.jsonl > data/receipts.jsonl`
+— the result hashes to the manifest total, and `python3 -m nope verify`
+then re-hashes all 15,832 records.
 
 ### What the audits say about us
 
-- **Our priors were too low.** Across the **n=109** resolved audits (1h only;
-  see below), the mean printed collapse probability was **0.1437 (~14%)** and
-  the event actually happened **50 times, 0.4587 (~46%)**. We built a
-  rejection agent and still under-priced how fast the long tail dies.
-- **Brier 1h = 0.3388 (n=109), which is worse than a 50% coin flip (0.2500).**
-  That is exactly what systematically-too-low probabilities earn, and we are
-  not going to dress it up. The ranking *inside* the receipts still pointed
-  the right way — every calibration bucket that has data happened more often
-  than the one below it — but the level was wrong:
+- **Our priors are still too low — now at scale.** The confession from the
+  11 Dec snapshot replicated on the restarted chain:
 
-  | Printed probability | n | Mean printed | Actually happened |
-  |---|---:|---:|---:|
-  | 0–10% | 34 | 0.0737 | 0.3824 |
-  | 10–20% | 47 | 0.1399 | 0.4255 |
-  | 20–30% | 28 | 0.2352 | 0.6071 |
-  | 30–100% (7 buckets) | 0 | — | — |
+  | Horizon | n resolved | Mean printed | Actually happened | Brier |
+  |---|---:|---:|---:|---:|
+  | 1h | 2,026 | 0.1683 (~17%) | 0.4403 (~44%) | 0.3179 |
+  | 6h | 1,527 | 0.2823 (~28%) | 0.5029 (~50%) | 0.2975 |
+  | 24h | 452 | 0.3876 (~39%) | 0.6040 (~60%) | 0.2680 |
+  | All | 4,005 | 0.2365 (~24%) | 0.4826 (~48%) | 0.3045 |
 
-- **6h and 24h have n=0.** No score, no base rate, no paper position has
-  closed yet. At snapshot time those audits simply were not due (860 audits
-  pending, next due 2026-12-11T07:39:58Z). Anything anyone tells you about
-  this agent's 24h skill today would be invented, including us.
-- **51 of 160 attempted audits were unresolvable** — all "no OHLCV bars in
-  window": pools so quiet (or so dead) that CoinGecko returned no candles.
-  They are excluded from Brier and counted in the open, never dropped and
-  never counted as survivals. Note the bias this creates: the quietest pools
-  are the ones missing from the score.
-- **Migration limitation, found in our own data:** a pool that migrates (e.g.
-  bonding curve to a DEX) can show reserve falling to ~$0 while price holds;
-  the locked event definition counts it as a collapse. The evidence on each
-  audit shows price vs reserve so readers can see which leg fired; **we did
-  not move the goalposts after seeing results.** The definition was written
-  before the outcomes, so it stays, warts published.
-- **Receipts are not pools.** Brier n=109 counts receipts, and the same pool
-  can carry up to three agents' receipts (plus pre-league core receipts), so
-  those 109 are not 109 independent pools. The denominator is printed
-  wherever it is used, and it is receipts, not pools.
+  Every horizon still scores worse than a 50% coin flip (0.2500), because
+  the level is systematically too timid for this water. The ranking inside
+  the receipts still points the right way — longer horizons and higher
+  printed odds happen more often — but we printed roughly half the true
+  rate, and the Auditor says so in public. v0 stays frozen; retuning the
+  mapping mid-record and quoting the mixed result would be its own kind
+  of cheating.
+- **4,020 receipts** (NOPE 2,223 / WATCH 499 / PAPER 1,298) across **1,246
+  pools**. Audits: **4,005 resolved, 3,769 unresolvable, 4,286 pending.**
+  The unresolvable share is large and stated plainly: pools so quiet (or
+  so dead) that CoinGecko returned no candles in the window. They are
+  excluded from Brier, counted in the open, never dropped and never
+  counted as survivals — which biases the score toward pools active
+  enough to have candles. Collection also had recorded transport and
+  rate-limit failures (3,953 `fetch_failure` records in the chain);
+  audits that were not resolved stay pending or unresolvable, never
+  invented.
+- **Migration limitation, found in our own data:** a pool that migrates
+  (e.g. bonding curve to a DEX) can show reserve falling to ~$0 while
+  price holds; the locked event definition counts it as a collapse. The
+  evidence on each audit shows price vs reserve so readers can see which
+  leg fired; **we did not move the goalposts after seeing results.**
+- **Receipts are not pools.** Brier n counts receipts, and the same pool
+  can carry up to three agents' receipts, so n=4,005 is not 4,005
+  independent pools. The denominator is printed wherever it is used.
+- Biggest miss at the freeze: the Chaser-side `PAPER` on ABR / SOL
+  (`NOPE-010844`, printed 3.19% for 1h, it collapsed, Brier 0.9372).
 
-### The ledger at this snapshot
+### The league at the freeze (Brier all horizons)
 
-- **340 receipts** (NOPE 145 / WATCH 60 / PAPER 135) across **126 pools**;
-  sources: megafilter ≤24h 95, megafilter 24–72h 78, trending 77, new 90.
-- Audits: **109 resolved, 51 unresolvable, 860 pending.** Brier all = 0.3388
-  (n=109, identical to 1h because only 1h exists yet); base rate 1h 0.4587
-  (n=109); 6h n=0, 24h n=0.
-- Hash chain: **506 records, verified**, head
-  `08d3cb31763a1507546fafaa527cd74ea240bb0d7135e52c690128faef3f7727`.
-- Biggest miss: the Chaser's AAaC / SOL `PAPER` (`NOPE-000117`, said 4.11%,
-  it collapsed, Brier 0.9195). wifmas above is third.
+| Agent | Receipts | Brier all (n) | Paper equity* | Open / closed |
+|---|---:|---:|---:|---:|
+| The Miser | 1,340 | **0.2717 (1,332)** | $1,018.62 | 9 / 11 |
+| The Doorman | 1,340 | 0.2846 (1,336) | $949.00 | 10 / 12 |
+| The Chaser | 1,340 | 0.3570 (1,337) | $686.65 | 10 / 6 |
 
-### The league at this snapshot (1h only, n=27 per agent — a lead, not a law)
+\* From $1,000 paper each, marked at the latest audit observation, not
+live, open marks not cut by exit slippage. Paper, not profit.
 
-| Agent | Receipts (N/W/P) | Brier 1h (n) | Paper equity* | Open / closed / skipped |
-|---|---|---:|---:|---|
-| The Miser | 100 (73/13/14) | **0.2999 (27)** | $1,009.20 | 10 / 0 / 4 |
-| The Doorman | 100 (67/13/20) | 0.3051 (27) | $966.94 | 10 / 0 / 10 |
-| The Chaser | 100 (1/10/89) | 0.3763 (27) | **$869.77** | 10 / 0 / 79 |
-| Core v0 (pre-league, unranked) | 40 (4/24/12) | 0.3725 (28) | no wallet | — |
+**Paper-equity disclosure.** On the evening of 13 Dec, open paper marks
+briefly showed absurd equity ($748k–$1.49M from $1,000) driven by a single
+NEX Ai / SOL position marked at audit, with zero positions closed. That
+was a raw audit mark on one thin pool, not profit, and we are disclosing
+it rather than quietly letting the later, sane numbers ($686.65–$1,018.62
+at the freeze, positions now closing) replace it. Paper equity here is
+ledger arithmetic with estimated slippage; treat any single mark on a
+thin pool as guilty until closed.
 
-\* From $1,000 paper each, marked at the latest audit observation, not live;
-0 positions closed, realised PnL $0 everywhere. Paper, not profit.
-
-All three are still worse than a 50% coin flip (0.2500) at this snapshot —
-the two refusers less so, because they at least printed higher
-probabilities. The Chaser papered 89 of 100 pools, hit its 10-position cap
-(79 skips recorded), and its open book is marked at $869.77. The Miser's
-$1,009.20 is ten open positions marked at their last audit, nothing closed,
-nothing to brag about. The pre-league core receipts stay on the board,
-unranked and un-reassigned — history does not get rewritten when the league
-starts. With n=27 per agent, nobody has won anything yet; what exists is a
-measurement that will know.
+The two refusers still beat the Chaser on Brier, and all three still lose
+to a coin flip on level. Nobody has won anything; what exists is a
+measurement that knows.
 
 ![The league board: per-agent Brier with n, paper wallets, the losing agent still on the board](assets/league-board.png)
 ![The Auditor: Brier by horizon with n, and the confession box](assets/auditor.png)
+
+*Screenshots are from the 11 Dec archive snapshot; the live demo shows the
+15 Dec freeze.*
 
 ## The problem, and who this is for
 
@@ -175,7 +177,8 @@ Python ≥ 3.11, standard library only — nothing to install. From a fresh
 clone, in the repo root:
 
 ```bash
-python3 -m nope verify                 # re-hash the whole ledger chain
+cat data/receipts-2026-12-15.part*.jsonl > data/receipts.jsonl   # reassemble the frozen ledger (see manifest)
+python3 -m nope verify                 # re-hash the whole ledger chain (15,832 records)
 python3 -m nope status                 # receipts, Brier+n, league — no network
 python3 -m http.server 8000 -d docs    # receipt wall at http://127.0.0.1:8000
 ```
@@ -369,7 +372,7 @@ candles decided.
 
 ### The hash chain (why you can trust the history)
 
-`data/receipts.jsonl` is append-only. Each record — verdict, audit, cycle,
+The ledger (committed in parts, reassembled as `data/receipts.jsonl`) is append-only. Each record — verdict, audit, cycle,
 even fetch failures — carries a sequence number, a UTC timestamp, the previous
 record's hash (the first is 64 zeros), and its own SHA-256 over
 `prev_hash + "\n" + canonical JSON without the hash field` (sorted keys,
@@ -476,12 +479,14 @@ timid for the water we swim in.
 
 ## Limitations, plainly
 
-- **Small samples, always with n.** Days of receipts, not years; at the
-  snapshot above, under two hours, 1h audits only, 6h/24h n=0. Early Brier
-  scores are a running measurement, not a verdict on the heuristic — and
-  receipt-level n double-counts pools across agents, as disclosed above.
-- **The priors are mis-calibrated low, on current evidence** (~14% printed vs
-  ~46% observed at 1h, n=109). v0 stays frozen while its record accumulates;
+- **Small samples, always with n.** Days of receipts, not years; the frozen
+  record is ~42 hours of restarted collection (13–15 Dec) after the
+  original VM and its ledger were lost, with the 11 Dec chain archived
+  separately. Brier scores are a running measurement, not a verdict on
+  the heuristic — and receipt-level n double-counts pools across agents,
+  as disclosed above.
+- **The priors are mis-calibrated low, on current evidence** (~17% printed vs
+  ~44% observed at 1h, n=2,026; ~39% vs ~60% at 24h, n=452). v0 stays frozen while its record accumulates;
   a v1 mapping tuned on these receipts is the obvious next step, and it will
   be versioned on the receipt, not smuggled in.
 - **Reserve is only observed at audit time.** Price is checked against the
@@ -491,8 +496,8 @@ timid for the water we swim in.
 - **Migration counts as collapse** under the locked definition (reserve → ~$0
   while price holds). The per-audit evidence shows which leg fired; the
   goalposts were not moved after seeing results.
-- **Unresolvable audits are excluded from Brier** and counted in the open (51
-  of 160 attempted at the snapshot, all missing candles). A vanished or
+- **Unresolvable audits are excluded from Brier** and counted in the open (3,769
+  unresolvable at the freeze, mostly missing candles). A vanished or
   silent pool is suspicious, not a win — but excluding them still biases the
   score toward pools active enough to have candles.
 - **Heuristic v0 is a prior, not ML.** Reasoned, documented thresholds; no
@@ -523,7 +528,7 @@ timid for the water we swim in.
 ```
 nope/            engine (adapter, Scout/Skeptics/Auditor, league, ledger, CLI) — stdlib only
 tests/           offline fixture tests (heuristic, chain, audit, league, paper replay, budgets)
-data/            receipts.jsonl — the append-only, hash-chained evidence
+data/            frozen ledger in parts + manifest + 11 Dec archive — the hash-chained evidence
 docs/            static receipt wall + data.json snapshot (GitHub Pages)
 assets/          screenshots of the real product on real data
 video/           demo script + reproducible render pipeline
