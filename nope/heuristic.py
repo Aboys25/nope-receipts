@@ -647,7 +647,7 @@ class Heuristic:
                 "Heuristic, not ML: transparent published rules, deterministic verdict path, no LLM anywhere.",
                 "Small n: Brier and calibration only improve as audits actually resolve.",
                 "Reserve is observable only at audit check time, not continuously; a halving that recovered inside the window is invisible.",
-                "The same point-in-time reserve reading cuts the other way when an audit runs late: a halving that happened after the horizon can be counted inside it. Every audit record carries audit_lag_minutes so this bias stays measurable.",
+                "The same point-in-time reserve reading cuts the other way when an audit runs late: a halving that happened after the horizon can be counted inside it. Audits recorded after this change carry audit_lag_minutes so this bias stays measurable; earlier audits do not have the field.",
                 "The first partial OHLCV bar is dropped: its low may predate the receipt; the bias runs against us, which is the right direction.",
                 "Exit cost is a constant-product estimate; it ignores fees, concentrated-liquidity ranges, bonding curves, and other pools for the same token.",
                 "One network (Solana); page-1 lists or one megafilter slice, not the whole chain.",

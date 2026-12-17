@@ -599,6 +599,7 @@ class Engine:
                 "reserve_at_audit": None,
                 "reserve_drop_pct": None,
                 "ohlcv_bars": 0,
+                "audit_lag_minutes": round((now_dt - due_dt).total_seconds() / 60, 1),
                 "pool_gone": pool_gone,
                 "source_endpoints": [
                     f"/networks/{self.config.network}/pools/{pool_address}/ohlcv/minute",
