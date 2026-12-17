@@ -19,6 +19,7 @@ fsync happens on every append: each record is durable before the function
 returns, so a crash can never leave a half-record that looks valid.
 """
 
+import fcntl
 import hashlib
 import json
 import os
@@ -103,17 +104,49 @@ class Ledger:
     def next_receipt_id(self) -> str:
         return f"NOPE-{self._seq + 1:06d}"
 
+    def _resync_locked(self) -> None:
+        """Re-read the tail under the append lock: another process may have appended since we loaded."""
+        self._seq = 0
+        self._head_hash = "0" * 64
+        if not os.path.exists(self.path):
+            return
+        with open(self.path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 65536))
+            chunk = fh.read()
+        if size > 65536 and chunk and chunk[:1] not in (b"{", b"["):
+            chunk = chunk.split(b"\n", 1)[-1]  # the tail window started mid-line
+        lines = [ln for ln in chunk.splitlines() if ln.strip()]
+        if not lines:
+            return
+        record = json.loads(lines[-1])
+        self._seq = record["seq"]
+        self._head_hash = record["hash"]
+
     def append(self, record: Dict[str, Any]) -> Dict[str, Any]:
-        full = dict(record)
-        full["seq"] = self._seq + 1
-        full["prev_hash"] = self._head_hash
-        full["hash"] = self.compute_hash(self._head_hash, full)
-        self._seq = full["seq"]
-        self._head_hash = full["hash"]
-        with open(self.path, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(full, ensure_ascii=False) + "\n")
-            fh.flush()
-            os.fsync(fh.fileno())
+        # Serialized appends: an exclusive flock on <ledger>.lock makes two processes append one
+        # after another from the true head, so the hash chain cannot fork. The lock is advisory
+        # and the OS releases it when a process dies, so a dead run cannot leave a stale lock
+        # behind; the second process waits, then appends — never forks, never refuses valid work.
+        lock_path = self.path + ".lock"
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with open(lock_path, "a", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                self._resync_locked()
+                full = dict(record)
+                full["seq"] = self._seq + 1
+                full["prev_hash"] = self._head_hash
+                full["hash"] = self.compute_hash(self._head_hash, full)
+                self._seq = full["seq"]
+                self._head_hash = full["hash"]
+                with open(self.path, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(full, ensure_ascii=False) + "\n")
+                    fh.flush()
+                    os.fsync(fh.fileno())
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
         return full
 
     # -- verification ------------------------------------------------------

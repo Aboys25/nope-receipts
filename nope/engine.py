@@ -92,7 +92,7 @@ class Engine:
 
         # 1) Lists. Keyed: megafilter first, then trending + new.
         #    Keyless: trending + new only.
-        def grab_list(name: str, endpoint_builder) -> None:
+        def grab_list(name: str, endpoint_builder, record_plan_restricted: bool = True) -> None:
             nonlocal stopped
             try:
                 payload, fetched_at, from_cache = endpoint_builder()
@@ -105,8 +105,13 @@ class Engine:
             except RateLimited as exc:
                 self._record_fetch_failure(exc.endpoint, 429, str(exc), now_iso, f"cycle:{name}")
                 stopped = True
-            except PlanRestricted:
-                pass  # megafilter-specific: recorded below, cycle continues
+            except PlanRestricted as exc:
+                if record_plan_restricted:
+                    self._record_fetch_failure(
+                        getattr(exc, "endpoint", "/pools/megafilter"), 403,
+                        "plan restricted; list not fetched", now_iso, f"cycle:{name}",
+                    )
+                # megafilter-specific: recorded below, cycle continues
             except FetchError as exc:
                 self._record_fetch_failure(exc.endpoint, exc.status, str(exc), now_iso, f"cycle:{name}")
                 stopped = True
@@ -114,7 +119,8 @@ class Engine:
         if mode in ("demo", "pro"):
             megafilter_params = self.adapter.megafilter_url_params()
             try:
-                grab_list("megafilter", lambda: self.adapter.fetch_megafilter(mode, now=now_dt))
+                grab_list("megafilter", lambda: self.adapter.fetch_megafilter(mode, now=now_dt),
+                          record_plan_restricted=False)
                 if "megafilter" in lists_fetched:
                     megafilter_params_used = megafilter_params
                     lists_params["megafilter"] = megafilter_params

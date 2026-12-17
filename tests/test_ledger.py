@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+import multiprocessing as mp
 
 from nope.ledger import Ledger, LedgerCorruptError
 
@@ -65,6 +66,35 @@ class TestLedger(unittest.TestCase):
         with self.assertRaises(LedgerCorruptError) as ctx:
             Ledger(self.path)
         self.assertEqual(ctx.exception.line_no, 2)
+
+    def test_two_processes_append_one_chain(self):
+        # The hash chain must not fork when two processes append to the same ledger.
+        # Both wait on the lock and then append from the true head (pacing T4).
+        path = self.path
+
+        def worker(n):
+            from nope.ledger import Ledger
+            led = Ledger(path)
+            for i in range(n):
+                led.append({"type": "verdict",
+                            "recorded_at_utc": "2026-12-11T12:00:00Z",
+                            "worker": os.getpid()})
+
+        ctx = mp.get_context("fork")
+        p1 = ctx.Process(target=worker, args=(25,))
+        p2 = ctx.Process(target=worker, args=(25,))
+        p1.start()
+        p2.start()
+        p1.join()
+        p2.join()
+        self.assertEqual(p1.exitcode, 0)
+        self.assertEqual(p2.exitcode, 0)
+        res = self.ledger.verify()
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["records"], 50)
+        seqs = [json.loads(line)["seq"]
+                for line in open(path, encoding="utf-8") if line.strip()]
+        self.assertEqual(seqs, list(range(1, 51)))
 
 
 if __name__ == "__main__":
