@@ -19,6 +19,7 @@ fsync happens on every append: each record is durable before the function
 returns, so a crash can never leave a half-record that looks valid.
 """
 
+import fcntl
 import hashlib
 import json
 import os
@@ -103,9 +104,26 @@ class Ledger:
     def next_receipt_id(self) -> str:
         return f"NOPE-{self._seq + 1:06d}"
 
-    def append(self, record: Dict[str, Any]) -> Dict[str, Any]:
+    def _resync_locked(self) -> None:
+        """Re-read the whole ledger under the append lock.
+
+        A fixed 64 KiB tail can start mid-line or miss the final record
+        (e.g. one very long line), which leaves _seq/_head_hash at 0 or
+        stale and lets the next append reuse seq/receipt_id. The append
+        lock makes a full read consistent; correctness beats the tail
+        optimization for a ledger this size.
+        """
+        self._seq = 0
+        self._head_hash = "0" * 64
+        if not os.path.exists(self.path):
+            return
+        self._load()
+
+    def _append_locked(self, record: Dict[str, Any], assign_receipt_id: bool = False) -> Dict[str, Any]:
         full = dict(record)
         full["seq"] = self._seq + 1
+        if assign_receipt_id:
+            full["receipt_id"] = f"NOPE-{full['seq']:06d}"
         full["prev_hash"] = self._head_hash
         full["hash"] = self.compute_hash(self._head_hash, full)
         self._seq = full["seq"]
@@ -115,6 +133,38 @@ class Ledger:
             fh.flush()
             os.fsync(fh.fileno())
         return full
+
+    def append(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        # Serialized appends: an exclusive flock on <ledger>.lock makes two processes append one
+        # after another from the true head, so the hash chain cannot fork. The lock is advisory
+        # and the OS releases it when a process dies, so a dead run cannot leave a stale lock
+        # behind; the second process waits, then appends — never forks, never refuses valid work.
+        lock_path = self.path + ".lock"
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with open(lock_path, "a", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                self._resync_locked()
+                return self._append_locked(record)
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+
+    def append_verdict(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """Append a verdict and assign receipt_id/seq under the same lock.
+
+        Callers must not precompute receipt_id: two concurrent cycles would
+        otherwise read the same seq and write duplicate receipt_ids even
+        though the chain itself appends cleanly.
+        """
+        lock_path = self.path + ".lock"
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with open(lock_path, "a", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                self._resync_locked()
+                return self._append_locked(record, assign_receipt_id=True)
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
     # -- verification ------------------------------------------------------
 
