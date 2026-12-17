@@ -526,6 +526,12 @@ class Engine:
             "reserve_at_audit": reserve_at_audit,
             "reserve_drop_pct": reserve_drop_pct,
             "ohlcv_bars": len(valid_bars),
+            # How late this audit ran. The price path is window-pinned, but
+            # the reserve leg is a point-in-time reading at audit time: a
+            # halving that happened AFTER the horizon can be counted inside
+            # it when this number is large. Recorded so the bias is measurable,
+            # not hidden.
+            "audit_lag_minutes": round((now_dt - due_dt).total_seconds() / 60, 1),
         }
         if pool_gone:
             evidence["pool_gone"] = True
