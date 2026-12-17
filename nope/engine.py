@@ -31,10 +31,13 @@ from . import ATTRIBUTION, EVENT_DEFINITION, MODEL_KIND, MODEL_NAME, MODEL_VERSI
 
 
 class Engine:
-    def __init__(self, config: Config, adapter: Any, ledger: Ledger):
+    def __init__(self, config: Config, adapter: Any, ledger: Ledger, clock=None):
         self.config = config
         self.adapter = adapter
         self.ledger = ledger
+        # Clock for the reserve read: lag must start when the reserve was
+        # actually read, not when the batch (or the run) started.
+        self._clock = clock or (lambda: datetime.now(timezone.utc))
 
     # -- small helpers ----------------------------------------------------
 
@@ -470,6 +473,7 @@ class Engine:
         min_low = min((b[3] for b in valid_bars), default=None)
 
         pool_detail, _, _ = self.adapter.fetch_pool_detail(mode, self.config.network, pool_address, now=now_dt)
+        reserve_read_at_dt = self._clock()
         data_node = pool_detail.get("data") if isinstance(pool_detail, dict) else None
         if isinstance(data_node, dict):
             attributes = data_node.get("attributes") or {}
@@ -526,6 +530,15 @@ class Engine:
             "reserve_at_audit": reserve_at_audit,
             "reserve_drop_pct": reserve_drop_pct,
             "ohlcv_bars": len(valid_bars),
+            # When the reserve was actually read; the lag is measured from
+            # here, not from the batch/run start.
+            "reserve_read_at_utc": utc_now_iso(reserve_read_at_dt),
+            # How late this audit ran. The price path is window-pinned, but
+            # the reserve leg is a point-in-time reading at audit time: a
+            # halving that happened AFTER the horizon can be counted inside
+            # it when this number is large. Recorded so the bias is measurable,
+            # not hidden.
+            "audit_lag_minutes": round((now_dt - due_dt).total_seconds() / 60, 1),
         }
         if pool_gone:
             evidence["pool_gone"] = True
@@ -555,6 +568,9 @@ class Engine:
             "reason": reason,
             "evidence": evidence,
             "brier": brier,
+            # Lag from the reserve read, not from the batch/run start: a
+            # late run that reads the reserve late is exactly the bias.
+            "audit_lag_minutes": round((reserve_read_at_dt - due_dt).total_seconds() / 60, 1),
         }
 
     def _unresolvable_audit(
@@ -593,6 +609,8 @@ class Engine:
                 "reserve_at_audit": None,
                 "reserve_drop_pct": None,
                 "ohlcv_bars": 0,
+                "reserve_read_at_utc": None,
+                "reserve_read_basis": "pool_detail_404",
                 "pool_gone": pool_gone,
                 "source_endpoints": [
                     f"/networks/{self.config.network}/pools/{pool_address}/ohlcv/minute",
@@ -600,4 +618,8 @@ class Engine:
                 ],
             },
             "brier": None,
+            # No reserve read on this path (the detail call 404'd); the
+            # field is present so terminal records stay uniform, and the
+            # lag is measured to the run, with the basis labelled above.
+            "audit_lag_minutes": round((now_dt - due_dt).total_seconds() / 60, 1),
         }

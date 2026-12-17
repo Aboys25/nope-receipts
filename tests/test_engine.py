@@ -47,11 +47,11 @@ class FakeClock:
         self.now += seconds
 
 
-def build(tmp, config, transport, clock, key="data/receipts.jsonl"):
+def build(tmp, config, transport, clock, key="data/receipts.jsonl", engine_clock=None):
     ledger = Ledger(os.path.join(tmp, key))
     os.makedirs(os.path.dirname(ledger.path), exist_ok=True)
     adapter = Adapter(config, transport=transport, clock=clock.as_clock(), sleeper=clock.sleeper)
-    return Engine(config, adapter, ledger), ledger, adapter, transport, clock
+    return Engine(config, adapter, ledger, clock=engine_clock), ledger, adapter, transport, clock
 
 
 class TestCycle(unittest.TestCase):
@@ -213,6 +213,34 @@ class TestAudit(unittest.TestCase):
         audit = [a for a in ledger.get_records_by_type("audit") if a["horizon_hours"] == 1]
         self.assertEqual(audit[0]["outcome"], None)
         self.assertIn("404", audit[0]["reason"])
+        # a: the terminal 404 path carries the field too, with no reserve read.
+        self.assertIn("audit_lag_minutes", audit[0])
+        self.assertEqual(audit[0]["audit_lag_minutes"], 0.0)
+        self.assertIsNone(audit[0]["evidence"]["reserve_read_at_utc"])
+        self.assertEqual(audit[0]["evidence"]["reserve_read_basis"], "pool_detail_404")
+
+    def test_audit_lag_from_reserve_read_not_batch_start(self):
+        # b: lag starts when the reserve was read, not when the batch started.
+        ledger = self._run_cycle_once(
+            pools_payload(make_pool(address="AUDIT_7", price="0.001", reserve="10000")),
+            NOW, "2026-12-11T12:00:00Z",
+        )
+        t1 = NOW + timedelta(hours=1)
+        bars = [[int(NOW.timestamp()) + i * 60, 0.001, 0.001, 0.001, 0.001, 100.0] for i in range(60)]
+        t = FakeTransport()
+        t.responses = [
+            (200, json.dumps({"data": {"attributes": {"ohlcv_list": bars}}}).encode()),
+            (200, json.dumps({"data": {"attributes": {"reserve_in_usd": "10000"}}}).encode()),
+        ]
+        engine, ledger2, _, _, _ = build(
+            self.tmp, self.config, t, FakeClock(), "data/receipts.jsonl",
+            engine_clock=lambda: t1 + timedelta(minutes=10),
+        )
+        engine.run_audit(now=t1, now_iso="2026-12-11T13:00:00Z")
+        audit = [a for a in ledger2.get_records_by_type("audit") if a["horizon_hours"] == 1]
+        self.assertEqual(audit[0]["audit_lag_minutes"], 10.0)
+        self.assertEqual(audit[0]["recorded_at_utc"], "2026-12-11T13:00:00Z")
+        self.assertEqual(audit[0]["evidence"]["reserve_read_at_utc"], "2026-12-11T13:10:00Z")
 
     def test_audit_partial_first_bar_ignored(self):
         ledger = self._run_cycle_once(
