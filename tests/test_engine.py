@@ -331,6 +331,26 @@ class TestPlanRestrictedFallback(unittest.TestCase):
         # and the trending receipt is a verdict, so the ledger is honest
         self.assertEqual(len(ledger.get_records_by_type("verdict")), 3)
 
+    def test_megafilter_401_records_401_and_falls_back(self):
+        # 401 on megafilter is PlanRestricted; the fetch_failure must carry
+        # the real status (401), not a hardcoded 403.
+        payload = pools_payload(make_pool(address="T401", reserve="10000"))
+        transport = FakeTransport()
+        transport.responses = [
+            (401, b"unauthorized"),                  # megafilter
+            (200, json.dumps(payload).encode()),      # trending
+            (200, json.dumps({"data": []}).encode()),  # new
+        ]
+        engine, ledger, _, _, _ = self._engine(transport)
+        result = engine.run_cycle(now=NOW, now_iso="2026-12-11T12:00:00Z")
+        self.assertFalse(result["stopped"])
+        self.assertEqual(result["receipts_written"], 3)
+        failures = ledger.get_records_by_type("fetch_failure")
+        self.assertTrue(any(f["status"] == 401
+                            and f["endpoint"] == "/pools/megafilter"
+                            for f in failures))
+        self.assertEqual(len(failures), 1)
+
     def test_megafilter_429_stops_cycle(self):
         transport = FakeTransport()
         transport.responses = [(429, b"rate limited")]  # megafilter 429

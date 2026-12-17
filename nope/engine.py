@@ -89,11 +89,13 @@ class Engine:
         megafilter_params_used: Optional[Dict[str, Any]] = None
         lists_params: Dict[str, Any] = {}
         stopped = False
+        plan_restricted = None
 
         # 1) Lists. Keyed: megafilter first, then trending + new.
         #    Keyless: trending + new only.
         def grab_list(name: str, endpoint_builder, record_plan_restricted: bool = True) -> None:
-            nonlocal stopped
+            nonlocal stopped, plan_restricted
+            plan_restricted = None
             try:
                 payload, fetched_at, from_cache = endpoint_builder()
                 lists_fetched[name] = {
@@ -106,9 +108,11 @@ class Engine:
                 self._record_fetch_failure(exc.endpoint, 429, str(exc), now_iso, f"cycle:{name}")
                 stopped = True
             except PlanRestricted as exc:
+                plan_restricted = exc
                 if record_plan_restricted:
                     self._record_fetch_failure(
-                        getattr(exc, "endpoint", "/pools/megafilter"), 403,
+                        getattr(exc, "endpoint", "/pools/megafilter"),
+                        getattr(exc, "status", 403),
                         "plan restricted; list not fetched", now_iso, f"cycle:{name}",
                     )
                 # megafilter-specific: recorded below, cycle continues
@@ -126,11 +130,13 @@ class Engine:
                     lists_params["megafilter"] = megafilter_params
                 else:
                     # Plan-restricted: record it, keep going with trending+new.
-                    self._record_fetch_failure(
-                        "/pools/megafilter", 403,
-                        "plan restricted; falling back to trending+new",
-                        now_iso, "cycle:megafilter",
-                    )
+                    if plan_restricted is not None:
+                        self._record_fetch_failure(
+                            "/pools/megafilter",
+                            getattr(plan_restricted, "status", 403),
+                            "plan restricted; falling back to trending+new",
+                            now_iso, "cycle:megafilter",
+                        )
             except RateLimited:
                 pass  # already recorded inside grab_list; everything stops
             # Slice 2: the 24-72h survivors. Same dust floor, no quality
@@ -229,8 +235,6 @@ class Engine:
             core_components = Heuristic.calculate_component_points(pool, derived)
             # One receipt per agent per pool, same ledger, same numbers.
             for agent in cand["agents"]:
-                seq = self.ledger.next_seq()
-                receipt_id = f"NOPE-{seq:06d}"
                 components = agent_components(agent, core_components)
                 risk_raw = round(sum(c["points"] for c in components.values()), 1)
                 risk = min(max(risk_raw, 0), 100)
@@ -243,7 +247,7 @@ class Engine:
                 record: Dict[str, Any] = {
                     "type": "verdict",
                     "recorded_at_utc": now_iso,
-                    "receipt_id": receipt_id,
+                    "receipt_id": "",
                     "agent_id": agent["agent_id"],
                     "agent_name": agent["name"],
                     "hard_rule": hard_rule,
@@ -287,7 +291,7 @@ class Engine:
                     "attribution": ATTRIBUTION,
                     "api_mode": mode,
                 }
-                self.ledger.append(record)
+                self.ledger.append_verdict(record)
                 receipts_written.append(record)
                 verdicts_this_cycle[verdict] += 1
 

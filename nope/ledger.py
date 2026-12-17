@@ -105,24 +105,34 @@ class Ledger:
         return f"NOPE-{self._seq + 1:06d}"
 
     def _resync_locked(self) -> None:
-        """Re-read the tail under the append lock: another process may have appended since we loaded."""
+        """Re-read the whole ledger under the append lock.
+
+        A fixed 64 KiB tail can start mid-line or miss the final record
+        (e.g. one very long line), which leaves _seq/_head_hash at 0 or
+        stale and lets the next append reuse seq/receipt_id. The append
+        lock makes a full read consistent; correctness beats the tail
+        optimization for a ledger this size.
+        """
         self._seq = 0
         self._head_hash = "0" * 64
         if not os.path.exists(self.path):
             return
-        with open(self.path, "rb") as fh:
-            fh.seek(0, os.SEEK_END)
-            size = fh.tell()
-            fh.seek(max(0, size - 65536))
-            chunk = fh.read()
-        if size > 65536 and chunk and chunk[:1] not in (b"{", b"["):
-            chunk = chunk.split(b"\n", 1)[-1]  # the tail window started mid-line
-        lines = [ln for ln in chunk.splitlines() if ln.strip()]
-        if not lines:
-            return
-        record = json.loads(lines[-1])
-        self._seq = record["seq"]
-        self._head_hash = record["hash"]
+        self._load()
+
+    def _append_locked(self, record: Dict[str, Any], assign_receipt_id: bool = False) -> Dict[str, Any]:
+        full = dict(record)
+        full["seq"] = self._seq + 1
+        if assign_receipt_id:
+            full["receipt_id"] = f"NOPE-{full['seq']:06d}"
+        full["prev_hash"] = self._head_hash
+        full["hash"] = self.compute_hash(self._head_hash, full)
+        self._seq = full["seq"]
+        self._head_hash = full["hash"]
+        with open(self.path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(full, ensure_ascii=False) + "\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        return full
 
     def append(self, record: Dict[str, Any]) -> Dict[str, Any]:
         # Serialized appends: an exclusive flock on <ledger>.lock makes two processes append one
@@ -135,19 +145,26 @@ class Ledger:
             fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
             try:
                 self._resync_locked()
-                full = dict(record)
-                full["seq"] = self._seq + 1
-                full["prev_hash"] = self._head_hash
-                full["hash"] = self.compute_hash(self._head_hash, full)
-                self._seq = full["seq"]
-                self._head_hash = full["hash"]
-                with open(self.path, "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(full, ensure_ascii=False) + "\n")
-                    fh.flush()
-                    os.fsync(fh.fileno())
+                return self._append_locked(record)
             finally:
                 fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
-        return full
+
+    def append_verdict(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """Append a verdict and assign receipt_id/seq under the same lock.
+
+        Callers must not precompute receipt_id: two concurrent cycles would
+        otherwise read the same seq and write duplicate receipt_ids even
+        though the chain itself appends cleanly.
+        """
+        lock_path = self.path + ".lock"
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        with open(lock_path, "a", encoding="utf-8") as lock_fh:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+            try:
+                self._resync_locked()
+                return self._append_locked(record, assign_receipt_id=True)
+            finally:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
     # -- verification ------------------------------------------------------
 

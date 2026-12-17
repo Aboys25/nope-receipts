@@ -5,6 +5,7 @@ tamper detection, corrupt line clear error, empty ledger ok.
 import json
 import os
 import tempfile
+import threading
 import unittest
 import multiprocessing as mp
 
@@ -29,6 +30,41 @@ class TestLedger(unittest.TestCase):
         res = self.ledger.verify()
         self.assertTrue(res["ok"])
         self.assertEqual(res["records"], 2)
+
+    def test_concurrent_append_verdict_unique_receipt_ids(self):
+        # Two cycles appending at once must not share a seq/receipt_id even
+        # though the hash chain appends cleanly.
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "receipts.jsonl")
+            l1, l2 = Ledger(path), Ledger(path)
+            barrier = threading.Barrier(2)
+
+            def worker(ledger):
+                barrier.wait()
+                for i in range(25):
+                    ledger.append_verdict({"type": "verdict", "payload": i})
+
+            threads = [threading.Thread(target=worker, args=(l,)) for l in (l1, l2)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            records = Ledger(path).get_records_by_type("verdict")
+            self.assertEqual(len(records), 50)
+            self.assertEqual(len({r["receipt_id"] for r in records}), 50)
+            self.assertEqual([r["seq"] for r in records], list(range(1, 51)))
+            self.assertTrue(Ledger(path).verify()["ok"])
+
+    def test_resync_large_single_line_keeps_head(self):
+        # A 64 KiB tail cannot hold one >64 KiB line; reading it would miss
+        # the head and reset seq. Full resync must keep the true head.
+        self.ledger.append({"type": "verdict", "padding": "x" * 70000})
+        stale = Ledger(self.path)
+        stale._seq = 0
+        stale._head_hash = "0" * 64
+        stale._resync_locked()
+        self.assertEqual(stale._seq, 1)
+        self.assertEqual(stale.get_head_hash(), self.ledger.get_head_hash())
 
     def test_next_seq_and_receipt_id(self):
         self.assertEqual(self.ledger.next_seq(), 1)
