@@ -169,10 +169,20 @@ class Adapter:
             with urlopen(req, timeout=20) as response:
                 return response.status, response.read()
         except HTTPError as exc:
-            return exc.code, exc.read()
+            try:
+                return exc.code, exc.read()
+            except (TimeoutError, ConnectionError) as read_exc:
+                raise FetchError(
+                    url, None, f"network error: {read_exc}"
+                ) from read_exc
         except URLError as exc:
             # Network-level failure: no HTTP status, no retry by the caller.
             raise FetchError(url, None, f"network error: {exc.reason}") from exc
+        except (TimeoutError, ConnectionError) as exc:
+            # Read/connect timeouts can escape urlopen unwrapped (not as
+            # URLError); classify them like any other network failure so
+            # the engine records a fetch_failure instead of crashing.
+            raise FetchError(url, None, f"network error: {exc}") from exc
 
     # -- url building ---------------------------------------------------
 

@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest import mock
+from urllib.error import HTTPError
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -266,6 +268,43 @@ class TestErrorModel(unittest.TestCase):
             a.fetch_megafilter("pro")
         self.assertLessEqual(len(ctx.exception.message), 250)
         self.assertNotIn("test-key-not-real", str(ctx.exception))
+
+
+class TestDefaultTransportTimeouts(unittest.TestCase):
+    """Regression: read/connect timeouts escaping urlopen unwrapped used
+    to crash the audit cycle (18 Dec 2026) instead of becoming a
+    FetchError with status=None."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.a = Adapter(Config(root=self.tmp), clock=FakeClock(),
+                         sleeper=lambda s: None)
+        self.url = "https://example.invalid/ohlcv"
+
+    def test_connect_timeout_is_fetch_error(self):
+        with mock.patch("nope.adapter.urlopen",
+                        side_effect=TimeoutError("timed out")):
+            with self.assertRaises(FetchError) as ctx:
+                self.a._default_transport(self.url, {})
+        self.assertIsNone(ctx.exception.status)
+
+    def test_read_timeout_after_open_is_fetch_error(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.side_effect = TimeoutError(
+            "read timed out")
+        with mock.patch("nope.adapter.urlopen", return_value=response):
+            with self.assertRaises(FetchError) as ctx:
+                self.a._default_transport(self.url, {})
+        self.assertIsNone(ctx.exception.status)
+
+    def test_http_error_body_read_timeout_is_fetch_error(self):
+        exc = HTTPError(self.url, 500, "boom", hdrs=None, fp=None)
+        exc.read = mock.Mock(side_effect=ConnectionError("reset"))
+        with mock.patch("nope.adapter.urlopen", side_effect=exc):
+            with self.assertRaises(FetchError) as ctx:
+                self.a._default_transport(self.url, {})
+        self.assertIsNone(ctx.exception.status)
 
 
 class TestCache(unittest.TestCase):
