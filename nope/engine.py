@@ -425,8 +425,9 @@ class Engine:
         # the same pool share one pool-detail reading (and its honest
         # reserve_read_at) instead of refetching after the adapter's
         # short detail TTL expires mid-batch. OHLCV successes memoize
-        # on the exact request key. Errors are not memoized except a
-        # pool-detail 404, which is terminal for that pool.
+        # on the exact request key. Errors are never memoized: a 404
+        # for one obligation must not finalize another receipt's
+        # horizon without its own fresh detail request.
         detail_memo: Dict[str, Any] = {}
         ohlcv_memo: Dict[Any, Any] = {}
 
@@ -521,17 +522,9 @@ class Engine:
         min_low = min((b[3] for b in valid_bars), default=None)
 
         if detail_memo is not None and pool_address in detail_memo:
-            memo = detail_memo[pool_address]
-            if isinstance(memo, Exception):
-                raise memo
-            pool_detail, reserve_read_at_dt = memo
+            pool_detail, reserve_read_at_dt = detail_memo[pool_address]
         else:
-            try:
-                pool_detail, _, _ = self.adapter.fetch_pool_detail(mode, self.config.network, pool_address, now=now_dt)
-            except FetchError as exc:
-                if detail_memo is not None and exc.status == 404:
-                    detail_memo[pool_address] = exc
-                raise
+            pool_detail, _, _ = self.adapter.fetch_pool_detail(mode, self.config.network, pool_address, now=now_dt)
             reserve_read_at_dt = self._clock()
             if detail_memo is not None:
                 detail_memo[pool_address] = (pool_detail, reserve_read_at_dt)
