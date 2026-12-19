@@ -298,13 +298,25 @@ class TestDefaultTransportTimeouts(unittest.TestCase):
                 self.a._default_transport(self.url, {})
         self.assertIsNone(ctx.exception.status)
 
-    def test_http_error_body_read_timeout_is_fetch_error(self):
-        exc = HTTPError(self.url, 500, "boom", hdrs=None, fp=None)
+    def test_http_error_body_read_timeout_keeps_status(self):
+        # A 429 whose body cannot be read must still surface as 429 so
+        # fetch() raises RateLimited and the run stops politely.
+        exc = HTTPError(self.url, 429, "slow down", hdrs=None, fp=None)
         exc.read = mock.Mock(side_effect=ConnectionError("reset"))
         with mock.patch("nope.adapter.urlopen", side_effect=exc):
-            with self.assertRaises(FetchError) as ctx:
-                self.a._default_transport(self.url, {})
-        self.assertIsNone(ctx.exception.status)
+            status, body = self.a._default_transport(self.url, {})
+        self.assertEqual(status, 429)
+        self.assertEqual(body, b"")
+
+    def test_failed_attempt_still_counts_as_network_call(self):
+        def boom(url, headers):
+            raise FetchError("/ohlcv", None, "network error: timed out")
+
+        a = Adapter(Config(root=self.tmp), transport=boom,
+                    clock=FakeClock(), sleeper=lambda s: None)
+        with self.assertRaises(FetchError):
+            a.fetch_trending_pools("keyless", "solana")
+        self.assertEqual(a.network_calls, 1)
 
 
 class TestCache(unittest.TestCase):
