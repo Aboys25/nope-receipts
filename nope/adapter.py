@@ -32,9 +32,10 @@ import hashlib
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from typing import Any, Callable, Dict, Optional, Tuple
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from .config import Config
@@ -151,7 +152,6 @@ class Adapter:
             # it owns its own auth, no key exists in this repo or process.
             # The product is complete without it (keyless default).
             import shlex, subprocess
-            from urllib.parse import urlsplit
             parts = urlsplit(url)
             path = parts.path + (("?" + parts.query) if parts.query else "")
             try:
@@ -161,18 +161,37 @@ class Adapter:
                 if out.returncode != 0 or "status" not in env:
                     raise ValueError(f"transport command exit {out.returncode}")
             except Exception as exc:
-                raise FetchError(url, None, f"transport command failed: {exc}") from exc
+                raise FetchError(path, None, f"transport command failed: {exc}") from exc
             body = env.get("body")
             return int(env["status"]), (body.encode() if isinstance(body, str) else json.dumps(body).encode())
         req = Request(url, headers=headers, method="GET")
+        # FetchError endpoint is path+query only, never the full URL.
+        parts = urlsplit(url)
+        endpoint = parts.path + (("?" + parts.query) if parts.query else "")
         try:
             with urlopen(req, timeout=20) as response:
                 return response.status, response.read()
         except HTTPError as exc:
-            return exc.code, exc.read()
+            try:
+                return exc.code, exc.read()
+            except (OSError, HTTPException):
+                # Keep the known status (429 must still stop politely,
+                # megafilter 401/403 must still fall back) even when the
+                # error body cannot be read.
+                return exc.code, b""
         except URLError as exc:
             # Network-level failure: no HTTP status, no retry by the caller.
-            raise FetchError(url, None, f"network error: {exc.reason}") from exc
+            raise FetchError(
+                endpoint, None, f"network error: {exc.reason}"
+            ) from exc
+        except (OSError, HTTPException) as exc:
+            # Read/connect timeouts, resets, TLS and truncated-body
+            # failures can escape urlopen unwrapped (not as URLError);
+            # classify them like any other network failure so the
+            # engine records a fetch_failure instead of crashing.
+            raise FetchError(
+                endpoint, None, f"network error: {exc}"
+            ) from exc
 
     # -- url building ---------------------------------------------------
 
@@ -255,8 +274,10 @@ class Adapter:
             spacing = 60.0 / budget
         self.limiter.wait(spacing)
 
-        status, body = self.transport(url, self.auth_headers(mode))
+        # Count the attempt before the call: a transport exception is
+        # still a request that was sent.
         self.network_calls += 1
+        status, body = self.transport(url, self.auth_headers(mode))
         self._last_call_url = url
 
         if status == 429:
