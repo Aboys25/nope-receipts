@@ -397,6 +397,21 @@ class Engine:
                 if due_at <= now_dt:
                     due.append({"receipt": verdict, "horizon": horizon, "due_at": due_at})
 
+        # Dedup identical obligations: a duplicated verdict record must
+        # not create a second audit for the same receipt+horizon in the
+        # same run (audited_pairs only covers earlier runs).
+        seen_pairs = set()
+        unique_due: List[Dict[str, Any]] = []
+        skipped_duplicate = 0
+        for item in due:
+            pair = (item["receipt"].get("receipt_id"), item["horizon"])
+            if pair in seen_pairs:
+                skipped_duplicate += 1
+                continue
+            seen_pairs.add(pair)
+            unique_due.append(item)
+        due = unique_due
+
         due.sort(key=lambda item: (item["due_at"], item["receipt"]["receipt_id"]))
         limit = self.config.get_audit_limit(mode)
         to_audit = due[:limit]
@@ -406,11 +421,20 @@ class Engine:
         left_pending = 0
         stopped = False
         fetch_failures = 0
+        # Per-run memo: overlapping horizons / multi-agent receipts for
+        # the same pool share one pool-detail reading (and its honest
+        # reserve_read_at) instead of refetching after the adapter's
+        # short detail TTL expires mid-batch. OHLCV successes memoize
+        # on the exact request key. Errors are not memoized except a
+        # pool-detail 404, which is terminal for that pool.
+        detail_memo: Dict[str, Any] = {}
+        ohlcv_memo: Dict[Any, Any] = {}
 
         for item in to_audit:
             verdict, horizon = item["receipt"], item["horizon"]
             try:
-                record = self._audit_single(mode, verdict, horizon, now_dt, now_iso)
+                record = self._audit_single(mode, verdict, horizon, now_dt, now_iso,
+                                            detail_memo=detail_memo, ohlcv_memo=ohlcv_memo)
                 self.ledger.append(record)
             except RateLimited as exc:
                 # One polite stop: keep what was already appended.
@@ -452,11 +476,14 @@ class Engine:
             "pending_left": pending_horizons,
             "stopped": stopped,
             "fetch_failures": fetch_failures,
+            "skipped_duplicate": skipped_duplicate,
         }
 
     def _audit_single(
         self, mode: str, verdict: Dict[str, Any], horizon: int,
         now_dt: datetime, now_iso: str,
+        detail_memo: Optional[Dict[str, Any]] = None,
+        ohlcv_memo: Optional[Dict[Any, Any]] = None,
     ) -> Dict[str, Any]:
         receipt_id = verdict["receipt_id"]
         pool_address = verdict["pool"]["address"]
@@ -472,9 +499,15 @@ class Engine:
         # exactly the promised window, not "the last N bars".
         before_timestamp = int(due_dt.timestamp()) + aggregate * 60
 
-        ohlcv_payload, _, _ = self.adapter.fetch_ohlcv(
-            mode, self.config.network, pool_address, aggregate, limit, before_timestamp, now=now_dt
-        )
+        ohlcv_key = (pool_address, aggregate, limit, before_timestamp)
+        if ohlcv_memo is not None and ohlcv_key in ohlcv_memo:
+            ohlcv_payload = ohlcv_memo[ohlcv_key]
+        else:
+            ohlcv_payload, _, _ = self.adapter.fetch_ohlcv(
+                mode, self.config.network, pool_address, aggregate, limit, before_timestamp, now=now_dt
+            )
+            if ohlcv_memo is not None:
+                ohlcv_memo[ohlcv_key] = ohlcv_payload
         ohlcv_data = ohlcv_payload.get("data") if isinstance(ohlcv_payload, dict) else None
         bars = (ohlcv_data.get("attributes", {}).get("ohlcv_list") or []) if isinstance(ohlcv_data, dict) else []
 
@@ -487,8 +520,21 @@ class Engine:
         valid_bars.sort(key=lambda b: b[0])
         min_low = min((b[3] for b in valid_bars), default=None)
 
-        pool_detail, _, _ = self.adapter.fetch_pool_detail(mode, self.config.network, pool_address, now=now_dt)
-        reserve_read_at_dt = self._clock()
+        if detail_memo is not None and pool_address in detail_memo:
+            memo = detail_memo[pool_address]
+            if isinstance(memo, Exception):
+                raise memo
+            pool_detail, reserve_read_at_dt = memo
+        else:
+            try:
+                pool_detail, _, _ = self.adapter.fetch_pool_detail(mode, self.config.network, pool_address, now=now_dt)
+            except FetchError as exc:
+                if detail_memo is not None and exc.status == 404:
+                    detail_memo[pool_address] = exc
+                raise
+            reserve_read_at_dt = self._clock()
+            if detail_memo is not None:
+                detail_memo[pool_address] = (pool_detail, reserve_read_at_dt)
         data_node = pool_detail.get("data") if isinstance(pool_detail, dict) else None
         if isinstance(data_node, dict):
             attributes = data_node.get("attributes") or {}
