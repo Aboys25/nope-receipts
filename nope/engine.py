@@ -92,12 +92,13 @@ class Engine:
         megafilter_params_used: Optional[Dict[str, Any]] = None
         lists_params: Dict[str, Any] = {}
         stopped = False
+        stopped_status: Optional[int] = None
         plan_restricted = None
 
         # 1) Lists. Keyed: megafilter first, then trending + new.
         #    Keyless: trending + new only.
         def grab_list(name: str, endpoint_builder, record_plan_restricted: bool = True) -> None:
-            nonlocal stopped, plan_restricted
+            nonlocal stopped, stopped_status, plan_restricted
             plan_restricted = None
             try:
                 payload, fetched_at, from_cache = endpoint_builder()
@@ -110,6 +111,7 @@ class Engine:
             except RateLimited as exc:
                 self._record_fetch_failure(exc.endpoint, 429, str(exc), now_iso, f"cycle:{name}")
                 stopped = True
+                stopped_status = 429
             except PlanRestricted as exc:
                 plan_restricted = exc
                 if record_plan_restricted:
@@ -122,6 +124,7 @@ class Engine:
             except FetchError as exc:
                 self._record_fetch_failure(exc.endpoint, exc.status, str(exc), now_iso, f"cycle:{name}")
                 stopped = True
+                stopped_status = exc.status
 
         if mode in ("demo", "pro"):
             megafilter_params = self.adapter.megafilter_url_params()
@@ -319,6 +322,7 @@ class Engine:
             "cache_hits": self.cache_hits,
             "verdicts": verdicts_this_cycle,
             "stopped": stopped,
+            "stopped_status": stopped_status,
             "started_at_utc": now_iso,
             "finished_at_utc": utc_now_iso(datetime.now(timezone.utc)),
         }
@@ -333,6 +337,7 @@ class Engine:
                 "cap": skipped_cap,
             },
             "stopped": stopped,
+            "stopped_status": stopped_status,
             "lists_fetched": list(lists_fetched),
             "megafilter_params": megafilter_params_used,
             "cycle_record": cycle_record,

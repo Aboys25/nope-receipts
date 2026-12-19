@@ -175,7 +175,14 @@ class CLI:
         cycle_result = self.engine.run_cycle()
         if cycle_result.get("stopped"):
             print("CYCLE STOPPED: 429/403 — fetch_failure recorded, no retry.")
-        audit_result = self.engine.run_audit()
+        if cycle_result.get("stopped_status") == 429:
+            # Scout already hit the rate limit: do not hand off to the
+            # Auditor and spend more calls against the same limit. Due
+            # horizons stay pending for the next run; build-site is local.
+            print("AUDIT SKIPPED: Scout hit 429 — due horizons stay pending, no extra calls.")
+            audit_result = {"resolved": 0, "unresolvable": 0, "stopped": True, "skipped_429": True}
+        else:
+            audit_result = self.engine.run_audit()
         if audit_result.get("stopped"):
             print("AUDIT STOPPED: 429 — appended audits kept, rest pending.")
         path = self.site_builder.build()
