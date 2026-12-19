@@ -461,5 +461,80 @@ class Test429NoRetry(unittest.TestCase):
         self.assertEqual(len(ledger.get_records_by_type("fetch_failure")), 1)
 
 
+
+class TestScout429Handoff(unittest.TestCase):
+    def test_cycle_429_reports_stopped_status(self):
+        tmp = tempfile.mkdtemp()
+        config = Config(root=tmp)
+        transport = FakeTransport()
+        transport.responses = [(429, b"rate limited")]
+        engine, ledger, _, transport, _ = build(tmp, config, transport, FakeClock())
+        result = engine.run_cycle(now=NOW, now_iso="2026-12-11T12:00:00Z")
+        self.assertTrue(result["stopped"])
+        self.assertEqual(result["stopped_status"], 429)
+        cycles = ledger.get_records_by_type("cycle")
+        self.assertEqual(cycles[0]["stopped_status"], 429)
+
+    def test_cmd_run_skips_audit_after_scout_429(self):
+        from nope.cli import CLI
+
+        class FakeEngine:
+            network_calls_made = 1
+            cache_hits = 0
+            audit_calls = 0
+
+            def run_cycle(self):
+                return {"stopped": True, "stopped_status": 429,
+                        "receipts_written": 0}
+
+            def run_audit(self):
+                self.audit_calls += 1
+                return {"resolved": 0, "unresolvable": 0, "stopped": False}
+
+        class FakeLedger:
+            def get_head_hash(self):
+                return "0" * 64
+
+        class FakeSite:
+            def build(self):
+                return "docs/data.json"
+
+        engine = FakeEngine()
+        cli = CLI(config=None, ledger=FakeLedger(), adapter=None,
+                  engine=engine, site_builder=FakeSite())
+        self.assertEqual(cli.cmd_run(None), 0)
+        self.assertEqual(engine.audit_calls, 0)
+
+    def test_cmd_run_still_audits_after_non_429_stop(self):
+        from nope.cli import CLI
+
+        class FakeEngine:
+            network_calls_made = 1
+            cache_hits = 0
+            audit_calls = 0
+
+            def run_cycle(self):
+                return {"stopped": True, "stopped_status": 500,
+                        "receipts_written": 0}
+
+            def run_audit(self):
+                self.audit_calls += 1
+                return {"resolved": 0, "unresolvable": 0, "stopped": False}
+
+        class FakeLedger:
+            def get_head_hash(self):
+                return "0" * 64
+
+        class FakeSite:
+            def build(self):
+                return "docs/data.json"
+
+        engine = FakeEngine()
+        cli = CLI(config=None, ledger=FakeLedger(), adapter=None,
+                  engine=engine, site_builder=FakeSite())
+        self.assertEqual(cli.cmd_run(None), 0)
+        self.assertEqual(engine.audit_calls, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
