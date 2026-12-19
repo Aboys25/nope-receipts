@@ -180,7 +180,7 @@ class CLI:
             # Auditor and spend more calls against the same limit. Due
             # horizons stay pending for the next run; build-site is local.
             print("AUDIT SKIPPED: Scout hit 429 — due horizons stay pending, no extra calls.")
-            audit_result = {"resolved": 0, "unresolvable": 0, "stopped": True, "skipped_429": True}
+            audit_result = {"resolved": 0, "unresolvable": 0, "stopped": False, "skipped_429": True}
         else:
             audit_result = self.engine.run_audit()
         if audit_result.get("stopped"):
