@@ -536,5 +536,79 @@ class TestScout429Handoff(unittest.TestCase):
         self.assertEqual(engine.audit_calls, 1)
 
 
+class TestAuditHorizonDedup(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.config = Config(root=self.tmp)
+
+    def _verdict(self, receipt_id, pool="DEDUP_1"):
+        return {
+            "type": "verdict",
+            "receipt_id": receipt_id,
+            "agent_id": "a1",
+            "pool": {"address": pool},
+            "market": {"price_usd": 0.001, "reserve_usd": 10000},
+            "event": {"probability": {"1": 0.5, "6": 0.5, "24": 0.5}},
+            "fetched_at_utc": "2026-12-11T12:00:00Z",
+        }
+
+    def _stub_engine(self, ledger):
+        class StubAdapter:
+            network_calls = 0
+            cache_hits = 0
+
+            def __init__(self):
+                self.detail_calls = 0
+                self.ohlcv_calls = 0
+
+            def fetch_ohlcv(self, mode, network, address, aggregate, limit, before, now=None):
+                self.ohlcv_calls += 1
+                bars = [[int(NOW.timestamp()) + i * aggregate * 60,
+                         0.001, 0.001, 0.0009, 0.0009, 100.0]
+                        for i in range(60)]
+                return {"data": {"attributes": {"ohlcv_list": bars}}}, "x", False
+
+            def fetch_pool_detail(self, mode, network, address, now=None):
+                self.detail_calls += 1
+                return {"data": {"attributes": {
+                    "reserve_in_usd": "10000",
+                    "base_token_price_usd": "0.0009"}}}, "x", False
+
+        adapter = StubAdapter()
+        return Engine(self.config, adapter, ledger), adapter
+
+    def test_duplicate_verdict_audited_once_per_horizon(self):
+        ledger = Ledger(os.path.join(self.tmp, "data/receipts.jsonl"))
+        os.makedirs(os.path.dirname(ledger.path), exist_ok=True)
+        ledger.append(self._verdict("NOPE-000001"))
+        ledger.append(self._verdict("NOPE-000001"))  # duplicated record
+        engine, adapter = self._stub_engine(ledger)
+        result = engine.run_audit(now=NOW + timedelta(hours=1),
+                                  now_iso="2026-12-11T13:00:00Z")
+        self.assertEqual(result["skipped_duplicate"], 1)
+        audits = ledger.get_records_by_type("audit")
+        self.assertEqual(len(audits), 1)
+        self.assertEqual(adapter.detail_calls, 1)
+
+    def test_overlapping_horizons_share_pool_detail_reading(self):
+        ledger = Ledger(os.path.join(self.tmp, "data/receipts.jsonl"))
+        os.makedirs(os.path.dirname(ledger.path), exist_ok=True)
+        ledger.append(self._verdict("NOPE-000001"))
+        ledger.append(self._verdict("NOPE-000002"))  # same pool, other agent
+        engine, adapter = self._stub_engine(ledger)
+        # 1h and 6h horizons both due: 4 obligations, one pool.
+        result = engine.run_audit(now=NOW + timedelta(hours=6),
+                                  now_iso="2026-12-11T18:00:00Z")
+        self.assertEqual(result["resolved"], 4)
+        self.assertEqual(adapter.detail_calls, 1)
+        # Identical OHLCV requests (same pool+horizon) also memoize:
+        # 1h key + 6h key = 2 calls for 4 audits.
+        self.assertEqual(adapter.ohlcv_calls, 2)
+        audits = ledger.get_records_by_type("audit")
+        read_times = {a["evidence"]["reserve_read_at_utc"] for a in audits}
+        self.assertEqual(len(read_times), 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
